@@ -14,9 +14,9 @@ local CONFIG = {
 	CycleDelay = 1.0,       -- Jeda saat remote belum siap
 	InvokeTimeout = 6.0,    -- Batas tunggu InvokeServer
 	SnowCount = 18,
-	FrameWidth = 286,
-	FrameHeight = 252,
-	TopBarHeight = 42,
+	FrameWidth = 240,
+	FrameHeight = 180,
+	TopBarHeight = 38,
 	AntiAfkEnabled = true,
 }
 
@@ -131,25 +131,32 @@ local ScreenGui = create("ScreenGui", {
 	IgnoreGuiInset = true,
 }, guiParent)
 
---// Main Frame (warna dasar putih agar gradient tampil sesuai warna asli)
+--// Main Frame
 local MainFrame = create("Frame", {
 	Name = "MainFrame",
+	AnchorPoint = Vector2.new(0.5, 0),
 	Size = UDim2.new(0, CONFIG.FrameWidth, 0, CONFIG.FrameHeight),
-	Position = UDim2.new(0.5, -CONFIG.FrameWidth / 2, 0.5, -CONFIG.FrameHeight / 2),
+	Position = UDim2.new(0.5, 0, 0.5, -CONFIG.FrameHeight / 2),
 	BackgroundColor3 = Color3.new(1, 1, 1),
 	BorderSizePixel = 0,
 	ClipsDescendants = true,
 }, ScreenGui)
-addCorner(MainFrame, 14)
-addStroke(MainFrame, COLORS.Gold, 0.15, 1.6)
+addCorner(MainFrame, 16)
+addStroke(MainFrame, COLORS.Gold, 0.25, 1.5)
 create("UIGradient", {
-	Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, COLORS.BgAccent),
-		ColorSequenceKeypoint.new(0.6, COLORS.Bg),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(9, 22, 17)),
-	}),
+	Color = ColorSequence.new(COLORS.BgAccent, COLORS.TopBar),
 	Rotation = 90,
 }, MainFrame)
+
+-- Otomatis mengecil di layar kecil (cloud phone / jendela kecil)
+local camera = workspace.CurrentCamera
+local uiScale = create("UIScale", {}, MainFrame)
+local function updateScale()
+	local view = camera.ViewportSize
+	uiScale.Scale = math.clamp(math.min(view.Y * 0.6 / CONFIG.FrameHeight, view.X * 0.6 / CONFIG.FrameWidth), 0.6, 1)
+end
+updateScale()
+local scaleConn = camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
 
 local SnowLayer = create("Frame", {
 	Name = "SnowLayer",
@@ -159,111 +166,148 @@ local SnowLayer = create("Frame", {
 	ZIndex = 1,
 }, MainFrame)
 
---// Top Bar
+--// Header
 local TopBar = create("Frame", {
 	Name = "TopBar",
 	Size = UDim2.new(1, 0, 0, CONFIG.TopBarHeight),
-	BackgroundColor3 = COLORS.TopBar,
-	BorderSizePixel = 0,
+	BackgroundTransparency = 1,
 	Active = true,
-	ZIndex = 4,
-}, MainFrame)
-addCorner(TopBar, 14)
-
-local TopFill = create("Frame", {
-	Size = UDim2.new(1, 0, 0, 14),
-	Position = UDim2.new(0, 0, 1, -14),
-	BackgroundColor3 = COLORS.TopBar,
-	BorderSizePixel = 0,
 	ZIndex = 3,
-}, TopBar)
-
-local Divider = create("Frame", {
-	Size = UDim2.new(1, -24, 0, 1),
-	Position = UDim2.new(0, 12, 1, -1),
-	BackgroundColor3 = COLORS.Gold,
-	BackgroundTransparency = 0.45,
-	BorderSizePixel = 0,
-	ZIndex = 5,
-}, TopBar)
+}, MainFrame)
 
 create("TextLabel", {
-	Size = UDim2.new(1, -92, 1, 0),
+	Size = UDim2.new(1, -84, 1, 0),
 	Position = UDim2.new(0, 14, 0, 0),
 	BackgroundTransparency = 1,
-	Text = "🎄 Christmas Roll Studio",
+	Text = "🎄 Christmas Roll",
 	TextColor3 = COLORS.Gold,
 	Font = Enum.Font.GothamBold,
-	TextSize = 13,
+	TextSize = 14,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	ZIndex = 5,
 }, TopBar)
 
 local function topButton(text, offsetX, color)
 	local button = create("TextButton", {
-		Size = UDim2.new(0, 28, 0, 28),
-		Position = UDim2.new(1, offsetX, 0.5, -14),
+		Size = UDim2.new(0, 26, 0, 26),
+		Position = UDim2.new(1, offsetX, 0.5, -13),
 		BackgroundColor3 = color,
 		Text = text,
 		TextColor3 = COLORS.Text,
 		Font = Enum.Font.GothamBold,
 		TextSize = 16,
-		ZIndex = 6,
 	}, TopBar)
-	addCorner(button, 7)
+	addCorner(button, 13)
 	return button
 end
 
-local MinBtn = topButton("−", -68, COLORS.ChipBg)
-local CloseBtn = topButton("×", -36, COLORS.Crimson)
+local MinBtn = topButton("−", -64, COLORS.ChipBg)
+local CloseBtn = topButton("×", -34, COLORS.Crimson)
+
+-- Garis permen natal (merah - putih - hijau)
+local Stripe = create("Frame", {
+	Size = UDim2.new(1, -28, 0, 2),
+	Position = UDim2.new(0, 14, 1, -2),
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	BorderSizePixel = 0,
+}, TopBar)
+create("UIGradient", {
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, COLORS.Crimson),
+		ColorSequenceKeypoint.new(0.5, COLORS.Text),
+		ColorSequenceKeypoint.new(1, COLORS.Emerald),
+	}),
+}, Stripe)
 
 --// Konten
 local Content = create("Frame", {
-	Size = UDim2.new(1, 0, 1, -CONFIG.TopBarHeight),
+	Size = UDim2.new(1, 0, 0, CONFIG.FrameHeight - CONFIG.TopBarHeight),
 	Position = UDim2.new(0, 0, 0, CONFIG.TopBarHeight),
 	BackgroundTransparency = 1,
-	ClipsDescendants = true,
 	ZIndex = 2,
 }, MainFrame)
 
-local InfoCard = create("Frame", {
-	Size = UDim2.new(1, -24, 0, 66),
-	Position = UDim2.new(0, 12, 0, 10),
-	BackgroundColor3 = COLORS.ChipBg,
-	BackgroundTransparency = 0.15,
-	BorderSizePixel = 0,
-}, Content)
-addCorner(InfoCard, 10)
-addStroke(InfoCard, COLORS.GoldSoft, 0.45)
+-- Baris dengan sakelar ON/OFF
+local function toggleRow(posY, text)
+	local row = create("TextButton", {
+		Size = UDim2.new(1, -24, 0, 42),
+		Position = UDim2.new(0, 12, 0, posY),
+		BackgroundColor3 = COLORS.ChipBg,
+		BackgroundTransparency = 0.2,
+		AutoButtonColor = false,
+		Text = "",
+	}, Content)
+	addCorner(row, 10)
+	local stroke = addStroke(row, COLORS.GoldSoft, 0.6)
 
-local function infoLabel(posY, text, color, font)
-	return create("TextLabel", {
-		Size = UDim2.new(1, -20, 0, 20),
-		Position = UDim2.new(0, 10, 0, posY),
+	create("TextLabel", {
+		Size = UDim2.new(1, -70, 1, 0),
+		Position = UDim2.new(0, 12, 0, 0),
 		BackgroundTransparency = 1,
 		Text = text,
-		TextColor3 = color,
-		Font = font,
-		TextSize = 12,
+		TextColor3 = COLORS.Text,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, InfoCard)
+	}, row)
+
+	local track = create("Frame", {
+		Size = UDim2.new(0, 42, 0, 22),
+		Position = UDim2.new(1, -52, 0.5, -11),
+		BorderSizePixel = 0,
+	}, row)
+	addCorner(track, 11)
+
+	local knob = create("Frame", {
+		Size = UDim2.new(0, 16, 0, 16),
+		BackgroundColor3 = COLORS.Text,
+		BorderSizePixel = 0,
+	}, track)
+	addCorner(knob, 8)
+
+	local function set(on)
+		local info = TweenInfo.new(0.18, Enum.EasingStyle.Quad)
+		TweenService:Create(track, info, { BackgroundColor3 = on and COLORS.Emerald or Color3.fromRGB(70, 80, 76) }):Play()
+		TweenService:Create(knob, info, { Position = UDim2.new(0, on and 23 or 3, 0, 3) }):Play()
+		stroke.Color = on and COLORS.Gold or COLORS.GoldSoft
+		stroke.Transparency = on and 0.15 or 0.6
+	end
+
+	set(false)
+	return row, set
 end
 
-local StatusLabel = infoLabel(8,
-	remoteInitError and ("Status: " .. remoteInitError) or "Status: Berhenti",
-	remoteInitError and COLORS.Error or COLORS.MutedText,
-	Enum.Font.GothamMedium)
-local CounterLabel = infoLabel(30,
-	string.format("Total Siklus: 0  •  Jeda: %.1fs", CONFIG.RemoteDelay),
-	COLORS.Gold, Enum.Font.GothamBold)
+local ToggleBtn, setClaimSwitch = toggleRow(10, "🎁 Auto Claim")
+local AfkBtn, setAfkSwitch = toggleRow(58, "🛡 Anti-AFK")
+
+local StatusLabel = create("TextLabel", {
+	Size = UDim2.new(1, -90, 0, 16),
+	Position = UDim2.new(0, 14, 0, 108),
+	BackgroundTransparency = 1,
+	Text = remoteInitError or "Berhenti",
+	TextColor3 = remoteInitError and COLORS.Error or COLORS.MutedText,
+	Font = Enum.Font.Gotham,
+	TextSize = 11,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+}, Content)
+
+create("TextLabel", {
+	Size = UDim2.new(0, 60, 0, 16),
+	Position = UDim2.new(1, -74, 0, 108),
+	BackgroundTransparency = 1,
+	Text = "by feby",
+	TextColor3 = COLORS.GoldSoft,
+	Font = Enum.Font.Gotham,
+	TextSize = 10,
+	TextXAlignment = Enum.TextXAlignment.Right,
+}, Content)
 
 local ProgressBg = create("Frame", {
-	Size = UDim2.new(1, -20, 0, 4),
-	Position = UDim2.new(0, 10, 1, -10),
-	BackgroundColor3 = COLORS.TopBar,
+	Size = UDim2.new(1, -28, 0, 3),
+	Position = UDim2.new(0, 14, 0, 129),
+	BackgroundColor3 = COLORS.ChipBg,
 	BorderSizePixel = 0,
-}, InfoCard)
+}, Content)
 addCorner(ProgressBg, 2)
 
 local ProgressFill = create("Frame", {
@@ -273,52 +317,17 @@ local ProgressFill = create("Frame", {
 }, ProgressBg)
 addCorner(ProgressFill, 2)
 
-local ToggleBtn = create("TextButton", {
-	Size = UDim2.new(1, -24, 0, 40),
-	Position = UDim2.new(0, 12, 0, 86),
-	BackgroundColor3 = COLORS.Crimson,
-	Text = "▶ MULAI AUTO CLAIM",
-	TextColor3 = COLORS.Text,
-	Font = Enum.Font.GothamBold,
-	TextSize = 13,
-}, Content)
-addCorner(ToggleBtn, 9)
-addStroke(ToggleBtn, COLORS.Gold, 0.35)
-
-local AfkBtn = create("TextButton", {
-	Size = UDim2.new(1, -24, 0, 32),
-	Position = UDim2.new(0, 12, 0, 134),
-	BackgroundColor3 = COLORS.Emerald,
-	Text = "",
-	TextColor3 = COLORS.Text,
-	Font = Enum.Font.GothamBold,
-	TextSize = 12,
-}, Content)
-addCorner(AfkBtn, 8)
-
-create("TextLabel", {
-	Size = UDim2.new(1, -24, 0, 30),
-	Position = UDim2.new(0, 12, 1, -36),
-	BackgroundTransparency = 1,
-	Text = "✨ StartClaim → Present 1, 2, 3\nby feby",
-	TextColor3 = COLORS.MutedText,
-	Font = Enum.Font.Gotham,
-	TextSize = 10,
-}, Content)
-
 --// State
 local isDestroyed = false
 local isRunning = false
 local isMinimized = false
 local antiAfkEnabled = CONFIG.AntiAfkEnabled
-local afkTriggers = 0
-local claimCount = 0
 local runToken = 0
 local resizeTween = nil
 
 local function setStatus(text, color)
 	if isDestroyed then return end
-	StatusLabel.Text = "Status: " .. text
+	StatusLabel.Text = text
 	StatusLabel.TextColor3 = color or COLORS.MutedText
 end
 
@@ -327,15 +336,9 @@ local function setProgress(step)
 	TweenService:Create(ProgressFill, TweenInfo.new(0.2), { Size = UDim2.new(step / 4, 0, 1, 0) }):Play()
 end
 
-local function updateCounter()
-	if isDestroyed then return end
-	CounterLabel.Text = string.format("Total Siklus: %d  •  Jeda: %.1fs", claimCount, CONFIG.RemoteDelay)
-end
-
 local function updateAfkButton()
 	if isDestroyed then return end
-	AfkBtn.BackgroundColor3 = antiAfkEnabled and COLORS.Emerald or COLORS.ChipBg
-	AfkBtn.Text = string.format("🛡 Anti-AFK: %s (%dx)", antiAfkEnabled and "AKTIF" or "MATI", afkTriggers)
+	setAfkSwitch(antiAfkEnabled)
 end
 
 updateAfkButton()
@@ -391,8 +394,6 @@ if LocalPlayer then
 			local vu = game:GetService("VirtualUser")
 			vu:CaptureController()
 			vu:ClickButton2(Vector2.new())
-			afkTriggers += 1
-			updateAfkButton()
 		end)
 	end)
 end
@@ -436,8 +437,6 @@ end)
 local function setBodyVisible(visible)
 	Content.Visible = visible
 	SnowLayer.Visible = visible
-	Divider.Visible = visible
-	TopFill.Visible = visible
 end
 
 MinBtn.MouseButton1Click:Connect(function()
@@ -545,10 +544,6 @@ local function runAutoClaim(token)
 			if not success then break end
 		end
 
-		if success then
-			claimCount += 1
-			updateCounter()
-		end
 	end
 end
 
@@ -556,13 +551,10 @@ ToggleBtn.MouseButton1Click:Connect(function()
 	isRunning = not isRunning
 	runToken += 1
 
+	setClaimSwitch(isRunning)
 	if isRunning then
-		ToggleBtn.Text = "⏹ STOP AUTO CLAIM"
-		ToggleBtn.BackgroundColor3 = COLORS.Emerald
 		task.spawn(runAutoClaim, runToken)
 	else
-		ToggleBtn.Text = "▶ MULAI AUTO CLAIM"
-		ToggleBtn.BackgroundColor3 = COLORS.Crimson
 		setStatus("Berhenti")
 		setProgress(0)
 	end
@@ -581,6 +573,7 @@ CloseBtn.MouseButton1Click:Connect(function()
 
 	if resizeTween then resizeTween:Cancel() end
 	snowConn:Disconnect()
+	scaleConn:Disconnect()
 	dragConn:Disconnect()
 	if idleConn then idleConn:Disconnect() end
 
