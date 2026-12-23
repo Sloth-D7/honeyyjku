@@ -10,12 +10,12 @@ local LocalPlayer = Players.LocalPlayer
 
 --// Konfigurasi
 local CONFIG = {
-	RemoteDelay = 1.0,      -- Jeda antar pemanggilan remote
-	CycleDelay = 1.0,       -- Jeda saat remote belum siap
+	RemoteDelay = 0.2,      -- Jeda antar pemanggilan remote
+	CycleDelay = 0.2,       -- Jeda saat remote belum siap
 	InvokeTimeout = 6.0,    -- Batas tunggu InvokeServer
-	SnowCount = 18,
+	SnowCount = 23,
 	FrameWidth = 240,
-	FrameHeight = 180,
+	FrameHeight = 246,
 	TopBarHeight = 38,
 	AntiAfkEnabled = true,
 }
@@ -121,6 +121,12 @@ end
 
 cleanupOldGui(guiParent)
 cleanupOldGui(LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui"))
+
+-- Hentikan script daily claim versi sebelumnya
+_G.DailyClaimId = nil
+local oldPlayerGui = LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui")
+local oldDailyGui = oldPlayerGui and oldPlayerGui:FindFirstChild("DailyClaimGui")
+if oldDailyGui then oldDailyGui:Destroy() end
 
 --// ScreenGui
 local ScreenGui = create("ScreenGui", {
@@ -278,10 +284,22 @@ end
 
 local ToggleBtn, setClaimSwitch = toggleRow(10, "🎁 Auto Claim")
 local AfkBtn, setAfkSwitch = toggleRow(58, "🛡 Anti-AFK")
+local DailyBtn, setDailySwitch = toggleRow(106, "📅 Claim Daily Reward")
+
+local TimerLabel = create("TextLabel", {
+	Size = UDim2.new(1, -28, 0, 16),
+	Position = UDim2.new(0, 14, 0, 153),
+	BackgroundTransparency = 1,
+	Text = "Memuat timer...",
+	TextColor3 = COLORS.Gold,
+	Font = Enum.Font.Gotham,
+	TextSize = 11,
+	TextXAlignment = Enum.TextXAlignment.Left,
+}, Content)
 
 local StatusLabel = create("TextLabel", {
 	Size = UDim2.new(1, -90, 0, 16),
-	Position = UDim2.new(0, 14, 0, 108),
+	Position = UDim2.new(0, 14, 0, 174),
 	BackgroundTransparency = 1,
 	Text = remoteInitError or "Berhenti",
 	TextColor3 = remoteInitError and COLORS.Error or COLORS.MutedText,
@@ -293,7 +311,7 @@ local StatusLabel = create("TextLabel", {
 
 create("TextLabel", {
 	Size = UDim2.new(0, 60, 0, 16),
-	Position = UDim2.new(1, -74, 0, 108),
+	Position = UDim2.new(1, -74, 0, 174),
 	BackgroundTransparency = 1,
 	Text = "by feby",
 	TextColor3 = COLORS.GoldSoft,
@@ -304,7 +322,7 @@ create("TextLabel", {
 
 local ProgressBg = create("Frame", {
 	Size = UDim2.new(1, -28, 0, 3),
-	Position = UDim2.new(0, 14, 0, 129),
+	Position = UDim2.new(0, 14, 0, 195),
 	BackgroundColor3 = COLORS.ChipBg,
 	BorderSizePixel = 0,
 }, Content)
@@ -365,6 +383,255 @@ for i = 1, CONFIG.SnowCount do
 		y = y,
 		speedY = rng:NextNumber(0.07, 0.19),
 		driftAmp = rng:NextNumber(0.008, 0.025),
+		driftFreq = rng:NextNumber(1.2, 2.8),
+		phase = rng:NextNumber(0, math.pi * 2),
+	})
+end
+
+local snowTime = 0
+local snowConn = RunService.RenderStepped:Connect(function(dt)
+	if isDestroyed or isMinimized then return end
+	snowTime += dt
+	for _, f in ipairs(snowflakes) do
+		f.y += f.speedY * dt
+		if f.y > 1.08 then
+			f.y = -0.08
+			f.x = rng:NextNumber(0.02, 0.96)
+		end
+		local offset = math.sin(snowTime * f.driftFreq + f.phase) * f.driftAmp
+		f.gui.Position = UDim2.new(math.clamp(f.x + offset, 0, 1), 0, f.y, 0)
+	end
+end)
+
+--// Anti-AFK
+local idleConn
+if LocalPlayer then
+	idleConn = LocalPlayer.Idled:Connect(function()
+		if isDestroyed or not antiAfkEnabled then return end
+		pcall(function()
+			local vu = game:GetService("VirtualUser")
+			vu:CaptureController()
+			vu:ClickButton2(Vector2.new())
+		end)
+	end)
+end
+
+--// Dragging (PC & Mobile)
+local dragging = false
+local dragInput, dragStart, startPos
+
+TopBar.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragInput = input
+		dragStart = input.Position
+		startPos = MainFrame.Position
+
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+TopBar.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+
+local dragConn = UserInputService.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then
+		local delta = input.Position - dragStart
+		MainFrame.Position = UDim2.new(
+			startPos.X.Scale, startPos.X.Offset + delta.X,
+			startPos.Y.Scale, startPos.Y.Offset + delta.Y
+		)
+	end
+end)
+
+--// Minimize
+local function setBodyVisible(visible)
+	Content.Visible = visible
+	SnowLayer.Visible = visible
+end
+
+MinBtn.MouseButton1Click:Connect(function()
+	isMinimized = not isMinimized
+	if resizeTween then
+		resizeTween:Cancel()
+	end
+
+	MinBtn.Text = isMinimized and "+" or "−"
+	if isMinimized then
+		setBodyVisible(false)
+	end
+
+	local height = isMinimized and CONFIG.TopBarHeight or CONFIG.FrameHeight
+	resizeTween = TweenService:Create(
+		MainFrame,
+		TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+		{ Size = UDim2.new(0, CONFIG.FrameWidth, 0, height) }
+	)
+	resizeTween.Completed:Connect(function(state)
+		if state == Enum.PlaybackState.Completed and not isMinimized and not isDestroyed then
+			setBodyVisible(true)
+		end
+	end)
+	resizeTween:Play()
+end)
+
+--// InvokeServer dengan timeout
+local function isActive(token)
+	return isRunning and not isDestroyed and token == runToken
+end
+
+local function safeInvoke(remote, token, ...)
+	if not remote:IsA("RemoteFunction") then
+		return false, remote.Name .. " bukan RemoteFunction (" .. remote.ClassName .. ")"
+	end
+
+	local args = table.pack(...)
+	local done, ok, result = false, false, nil
+
+	task.spawn(function()
+		ok, result = pcall(function()
+			return remote:InvokeServer(table.unpack(args, 1, args.n))
+		end)
+		done = true
+	end)
+
+	local elapsed = 0
+	while not done do
+		if not isActive(token) then
+			return false, "Dihentikan"
+		end
+		if elapsed >= CONFIG.InvokeTimeout then
+			return false, "Timeout"
+		end
+		elapsed += task.wait(0.1)
+	end
+
+	return ok, result
+end
+
+local function waitInterruptible(seconds, token)
+	local elapsed = 0
+	while elapsed < seconds do
+		if not isActive(token) then
+			return false
+		end
+		elapsed += task.wait(0.1)
+	end
+	return true
+end
+
+--// Loop Auto Claim
+local function runAutoClaim(token)
+	while isActive(token) do
+		local startClaim, clickPresent, err = resolveRemotes()
+		if err then
+			setStatus(err, COLORS.Error)
+			if not waitInterruptible(CONFIG.CycleDelay, token) then return end
+			continue
+		end
+
+		local success = true
+
+		for step = 1, 4 do
+			local label = step == 1 and "StartClaim" or string.format("ClickPresent %d/3", step - 1)
+			setStatus(label .. "...", COLORS.Success)
+			setProgress(step)
+
+			local ok, result
+			if step == 1 then
+				ok, result = safeInvoke(startClaim, token)
+			else
+				ok, result = safeInvoke(clickPresent, token, step - 1)
+			end
+			if not isActive(token) then return end
+
+			if not ok then
+				success = false
+				warn("[Christmas Roll Studio] " .. label .. " gagal: " .. tostring(result))
+				setStatus(label .. " gagal: " .. tostring(result), COLORS.Error)
+			end
+
+			if not waitInterruptible(CONFIG.RemoteDelay, token) then return end
+			if not success then break end
+		end
+
+	end
+end
+
+ToggleBtn.MouseButton1Click:Connect(function()
+	isRunning = not isRunning
+	runToken += 1
+
+	setClaimSwitch(isRunning)
+	if isRunning then
+		task.spawn(runAutoClaim, runToken)
+	else
+		setStatus("Berhenti")
+		setProgress(0)
+	end
+end)
+
+AfkBtn.MouseButton1Click:Connect(function()
+	antiAfkEnabled = not antiAfkEnabled
+	updateAfkButton()
+end)
+
+--// Claim Daily Reward (reset 07.00 WIB = 00.00 UTC)
+local dailyOn = false
+local hariClaim = nil
+
+DailyBtn.MouseButton1Click:Connect(function()
+	dailyOn = not dailyOn
+	setDailySwitch(dailyOn)
+end)
+
+task.spawn(function()
+	while not isDestroyed and ScreenGui.Parent do
+		local t = workspace:GetServerTimeNow()
+		local hari = math.floor((t - 5) / 86400) -- jeda aman 5 detik
+		local sisa = math.floor(86400 - (t % 86400))
+
+		TimerLabel.Text = string.format("Reset daily dalam %02d:%02d:%02d",
+			sisa // 3600, (sisa % 3600) // 60, sisa % 60)
+
+		-- kirim hanya sekali per hari
+		if dailyOn and hari ~= hariClaim then
+			local daily = ReplicatedStorage:FindFirstChild("Daily")
+			local claim = daily and daily:FindFirstChild("Claim")
+			if claim and claim:IsA("RemoteEvent") then
+				hariClaim = hari
+				claim:FireServer()
+			else
+				TimerLabel.Text = "Remote Daily.Claim tidak ditemukan"
+			end
+		end
+
+		task.wait(0.5)
+	end
+end)
+
+--// Close & Cleanup
+CloseBtn.MouseButton1Click:Connect(function()
+	isDestroyed = true
+	isRunning = false
+	runToken += 1
+
+	if resizeTween then resizeTween:Cancel() end
+	snowConn:Disconnect()
+	scaleConn:Disconnect()
+	dragConn:Disconnect()
+	if idleConn then idleConn:Disconnect() end
+
+	ScreenGui:Destroy()
+end)
+Number(0.008, 0.025),
 		driftFreq = rng:NextNumber(1.2, 2.8),
 		phase = rng:NextNumber(0, math.pi * 2),
 	})
