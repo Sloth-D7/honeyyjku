@@ -10,8 +10,8 @@ local LocalPlayer = Players.LocalPlayer
 
 --// Konfigurasi
 local CONFIG = {
-	RemoteDelay = 1.0,      -- Jeda antar pemanggilan remote
-	CycleDelay = 1.0,       -- Jeda saat remote belum siap
+	RemoteDelay = 0.1,      -- Jeda antar pemanggilan remote
+	CycleDelay = 0.1,       -- Jeda saat remote belum siap
 	InvokeTimeout = 6.0,    -- Batas tunggu InvokeServer
 	SnowCount = 18,
 	FrameWidth = 240,
